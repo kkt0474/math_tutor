@@ -27,7 +27,7 @@ class GeminiRpcReasoner(BaseReasoner):
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
         self.model_slug = config.get("model_slug") or DEFAULT_MODEL_SLUG
-        self.timeout = config.get("timeout", 600)
+        self.timeout = config.get("timeout", 900)
         self.poll_interval = config.get("poll_interval", 2.0)
 
     def validate_credentials(self) -> None:
@@ -151,11 +151,16 @@ class GeminiRpcReasoner(BaseReasoner):
                     resp_text = pr.get("response", "") or st.get("content", "")
                     thinking_text = pr.get("thinking", "") or st.get("thinking", "")
 
-                    if st_type in ("CORTEX_STEP_TYPE_PLANNER_RESPONSE", "PLANNER_RESPONSE") and resp_text.strip():
-                        latest_resp_text = resp_text.strip()
-                        latest_status = status
-                        latest_finish_reason = finish_reason
-                        latest_think_len = len(thinking_text)
+                    if st_type in ("CORTEX_STEP_TYPE_PLANNER_RESPONSE", "PLANNER_RESPONSE"):
+                        if thinking_text:
+                            latest_think_len = len(thinking_text)
+                            latest_status = status
+                            latest_finish_reason = finish_reason
+                        if resp_text.strip():
+                            latest_resp_text = resp_text.strip()
+                            latest_status = status
+                            latest_finish_reason = finish_reason
+                            latest_think_len = len(thinking_text)
 
                 if poll_count % 5 == 0 or (latest_resp_text and poll_count % 2 == 0):
                     logger.debug(

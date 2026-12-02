@@ -18,10 +18,13 @@ import platform
 import re
 import subprocess
 import sys
+import threading
 import time
 import traceback
+import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, quote, urlparse
 from config import (
     DEBUG_LOG_PATH,
     DEFAULT_MODEL_SLUG,
@@ -36,6 +39,8 @@ from config import (
     load_app_config,
 )
 from plugins.pipeline import PipelineManager
+from plugins.redraw import run_figure_redraw
+from prompts import get_followup_export_template
 from solver import solve_problem_automatically
 from utils import discover_local_antigravity_server, get_lan_ip
 
@@ -100,6 +105,87 @@ def report_progress(stage: int, title: str, text: str, log_type: str = "info"):
 
 def is_cancel_requested() -> bool:
     return bool(PIPELINE_STATUS.get("cancel_requested", False))
+
+
+# ==========================================
+# 图形重绘异步任务状态管理
+# ==========================================
+REDRAW_TASKS: dict = {}
+REDRAW_TASKS_LOCK = threading.Lock()
+MAX_REDRAW_TASKS = 10
+
+
+def _prune_old_redraw_tasks():
+    if len(REDRAW_TASKS) <= MAX_REDRAW_TASKS:
+        return
+    ordered = sorted(REDRAW_TASKS.items(), key=lambda kv: kv[1].get("createdAt", 0))
+    for tid, _ in ordered[:-MAX_REDRAW_TASKS]:
+        REDRAW_TASKS.pop(tid, None)
+
+
+def _start_redraw_task(image_bytes: bytes, mime_type: str, mode: str, enable_cleaning: bool) -> str:
+    task_id = uuid.uuid4().hex[:12]
+    task_state = {
+        "taskId": task_id,
+        "status": "running",  # "running" | "done" | "error" | "cancelled"
+        "percent": 2,
+        "message": "任务已创建，正在准备处理...",
+        "mode": mode,
+        "enableCleaning": enable_cleaning,
+        "createdAt": time.time(),
+        "elapsed": 0,
+        "error": None,
+        "cancel_requested": False,
+        "figures": [],  # 含 pdfBytes，仅在后端内部保留，返回给状态接口时过滤
+    }
+    with REDRAW_TASKS_LOCK:
+        REDRAW_TASKS[task_id] = task_state
+        _prune_old_redraw_tasks()
+
+    def _worker():
+        def _progress(pct: int, msg: str):
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                if t and t["status"] == "running":
+                    t["percent"] = pct
+                    t["message"] = msg
+                    t["elapsed"] = round(time.time() - t["createdAt"], 1)
+
+        def _is_cancelled() -> bool:
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                return bool(t and t.get("cancel_requested"))
+
+        try:
+            res = run_figure_redraw(
+                image_bytes=image_bytes,
+                mime_type=mime_type,
+                mode=mode,
+                enable_cleaning=enable_cleaning,
+                progress_cb=_progress,
+                cancel_check=_is_cancelled,
+            )
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                if t:
+                    t["status"] = "done"
+                    t["percent"] = 100
+                    t["elapsed"] = res.get("elapsed", round(time.time() - t["createdAt"], 1))
+                    t["figures"] = res.get("figures", [])
+                    t["message"] = f"已生成 {len(t['figures'])} 个横版 A4 PDF，正在自动下载..."
+        except Exception as e:
+            user_msg = humanize_error(e)
+            logger.error("💥 [/api/redraw] 任务 %s 失败: %s\n%s", task_id, e, traceback.format_exc())
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                if t:
+                    t["status"] = "cancelled" if t.get("cancel_requested") else "error"
+                    t["error"] = user_msg
+                    t["message"] = user_msg
+                    t["elapsed"] = round(time.time() - t["createdAt"], 1)
+
+    threading.Thread(target=_worker, daemon=True, name=f"redraw-{task_id}").start()
+    return task_id
 
 
 def get_system_default_dirs() -> dict:
@@ -234,6 +320,83 @@ class MathTutorHandler(SimpleHTTPRequestHandler):
             self._send_json({"ok": True, **get_frontend_models_config()})
             return
 
+        if self.path.startswith("/api/prompts/followup"):
+            try:
+                tpl = get_followup_export_template()
+                self._send_json({"ok": True, "template": tpl})
+            except Exception as e:
+                logger.warning("⚠️ [/api/prompts/followup] 读取提词模板失败: %s", e)
+                self._send_json({"ok": False, "error": str(e)}, status=500)
+            return
+
+        if self.path.startswith("/api/redraw/status"):
+            qs = parse_qs(urlparse(self.path).query)
+            task_id = (qs.get("taskId") or [""])[0]
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                if not t:
+                    self._send_json({"ok": False, "error": "重绘任务不存在或已过期"}, status=404)
+                    return
+                elapsed = t["elapsed"] if t["status"] != "running" else round(time.time() - t["createdAt"], 1)
+                public_figures = [
+                    {
+                        "index": f["index"],
+                        "label": f["label"],
+                        "filename": f["filename"],
+                        "sizeBytes": f["sizeBytes"],
+                        "previewDataUrl": f["previewDataUrl"],
+                    }
+                    for f in t.get("figures", [])
+                ]
+                payload = {
+                    "taskId": t["taskId"],
+                    "status": t["status"],
+                    "percent": t["percent"],
+                    "message": t["message"],
+                    "mode": t["mode"],
+                    "enableCleaning": t["enableCleaning"],
+                    "elapsed": elapsed,
+                    "error": t["error"],
+                    "figures": public_figures,
+                }
+            self._send_json({"ok": True, "task": payload})
+            return
+
+        if self.path.startswith("/api/redraw/download"):
+            qs = parse_qs(urlparse(self.path).query)
+            task_id = (qs.get("taskId") or [""])[0]
+            idx_str = (qs.get("index") or ["0"])[0]
+            try:
+                idx = int(idx_str)
+            except ValueError:
+                self._send_json({"ok": False, "error": "无效的图形索引"}, status=400)
+                return
+
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                if not t or t.get("status") != "done":
+                    self._send_json({"ok": False, "error": "PDF 尚未就绪或任务已过期"}, status=404)
+                    return
+                figs = t.get("figures", [])
+                if idx < 0 or idx >= len(figs):
+                    self._send_json({"ok": False, "error": "请求的图形索引超出范围"}, status=404)
+                    return
+                fig = figs[idx]
+                pdf_bytes = fig["pdfBytes"]
+                filename = fig["filename"]
+
+            encoded_name = quote(filename)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header(
+                "Content-Disposition",
+                f"attachment; filename=\"figure_{idx + 1}.pdf\"; filename*=UTF-8''{encoded_name}",
+            )
+            self.send_header("Content-Length", str(len(pdf_bytes)))
+            self.end_headers()
+            self.wfile.write(pdf_bytes)
+            return
+
         super().do_GET()
 
     def do_POST(self):
@@ -309,6 +472,64 @@ class MathTutorHandler(SimpleHTTPRequestHandler):
             file_path = body.get("filePath", "")
             ok = open_file_in_explorer(file_path)
             self._send_json({"ok": ok})
+            return
+
+        if self.path.startswith("/api/redraw/cancel"):
+            length = int(self.headers.get("Content-Length", 0))
+            body = {}
+            if length > 0:
+                try:
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                except Exception:
+                    pass
+            task_id = body.get("taskId", "")
+            with REDRAW_TASKS_LOCK:
+                t = REDRAW_TASKS.get(task_id)
+                if t and t.get("status") == "running":
+                    t["cancel_requested"] = True
+                    t["status"] = "cancelled"
+                    t["message"] = "已取消图形重绘"
+            self._send_json({"ok": True})
+            return
+
+        if self.path == "/api/redraw":
+            length = int(self.headers.get("Content-Length", 0))
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+            except Exception as e:
+                self._send_json({"ok": False, "error": f"请求体解析失败: {e}"}, status=400)
+                return
+
+            image_data = body.get("imageBase64", "")
+            mode = body.get("mode", "vector")
+            enable_cleaning = bool(body.get("enableCleaning", False))
+
+            if not image_data:
+                self._send_json({"ok": False, "error": "请先上传或粘贴题目图片"}, status=400)
+                return
+
+            header, _, b64 = image_data.partition(",")
+            mime_type = "image/png"
+            if "jpeg" in header or "jpg" in header:
+                mime_type = "image/jpeg"
+            elif "webp" in header:
+                mime_type = "image/webp"
+
+            try:
+                raw_bytes = base64.b64decode(b64 if b64 else image_data)
+            except Exception as e:
+                self._send_json({"ok": False, "error": f"图片数据解码失败: {e}"}, status=400)
+                return
+
+            task_id = _start_redraw_task(raw_bytes, mime_type, mode, enable_cleaning)
+            logger.info(
+                "📐 [/api/redraw] 创建图形重绘任务 taskId=%s | mode=%s | clean=%s | size=%d bytes",
+                task_id,
+                mode,
+                enable_cleaning,
+                len(raw_bytes),
+            )
+            self._send_json({"ok": True, "taskId": task_id})
             return
 
         if self.path.startswith("/api/cancel"):

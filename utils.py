@@ -19,6 +19,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from json_repair import repair_json
 from config import UPLOADS_DIR, get_logger, mask_secret
 
@@ -211,10 +212,68 @@ def agy_rpc(server_info: dict, method: str, payload: dict, timeout: int = 600) -
         raise
 
 
+def _verify_rpc_endpoint(port: int | str, csrf_token: str, pid: int | str = 0) -> dict | None:
+    """
+    向本地 127.0.0.1:port 发起 GetUserStatus 请求，验证 RPC 端点是否存活且有效。
+    """
+    url = f"http://127.0.0.1:{port}/exa.language_server_pb.LanguageServerService/GetUserStatus"
+    req = urllib.request.Request(
+        url,
+        data=b"{}",
+        headers={
+            "Content-Type": "application/json",
+            "x-codeium-csrf-token": csrf_token,
+        },
+        method="POST",
+    )
+    try:
+        with _LOCAL_DIRECT_OPENER.open(req, timeout=2) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if "userStatus" in data:
+                user_name = data["userStatus"].get("name", "Pro User")
+                logger.debug("✅ 成功验证 Antigravity RPC 服务: PID=%s, Port=%s, User=%s", pid, port, user_name)
+                return {
+                    "port": int(port),
+                    "csrf_token": csrf_token,
+                    "pid": int(pid) if str(pid).isdigit() else 0,
+                    "user": user_name,
+                }
+    except Exception as ep:
+        logger.debug("端口 %s (PID=%s) GetUserStatus 探测未通过: %s", port, pid, ep)
+    return None
+
+
 def discover_local_antigravity_server() -> dict | None:
     """
-    自动探测本机正在运行的 Antigravity language_server 进程，提取其本地监听端口与 CSRF Token。
+    自动探测本机正在运行的 Antigravity RPC 服务（兼容 2.34.0+ daemon 文件与旧版命令行参数）：
+    1. 通道 1（首选）：扫描 ~/.gemini/antigravity/daemon/hub_*.json；
+    2. 通道 2（后备）：通过 ps aux + lsof 扫描 language_server 或 agy --hub 进程。
     """
+    # 通道 1：读取 Antigravity 官方 daemon 注册文件 (2.34.0+ 不再通过命令行传 --csrf_token)
+    daemon_dir = Path.home() / ".gemini" / "antigravity" / "daemon"
+    if daemon_dir.is_dir():
+        try:
+            hub_files = sorted(
+                daemon_dir.glob("*.json"),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            for hf in hub_files:
+                try:
+                    info = json.loads(hf.read_text(encoding="utf-8"))
+                    http_port = info.get("httpPort")
+                    csrf_token = info.get("csrfToken")
+                    pid = info.get("pid", 0)
+                    if http_port and csrf_token:
+                        verified = _verify_rpc_endpoint(http_port, csrf_token, pid)
+                        if verified:
+                            return verified
+                except Exception as eh:
+                    logger.debug("解析 daemon 文件 %s 异常: %s", hf.name, eh)
+        except Exception as ed:
+            logger.debug("扫描 daemon 目录异常: %s", ed)
+
+    # 通道 2：后备 ps aux + lsof 进程扫描（兼容 language_server 与 agy --hub）
     try:
         ps_out = subprocess.check_output(["ps", "aux"], text=True)
     except Exception as e:
@@ -223,7 +282,7 @@ def discover_local_antigravity_server() -> dict | None:
 
     candidates: list[tuple[int, str, str]] = []
     for line in ps_out.splitlines():
-        if "language_server" not in line or "--csrf_token" not in line:
+        if ("language_server" not in line and "/bin/agy" not in line) or "--csrf_token" not in line:
             continue
         m_token = re.search(r"--csrf_token[=\s]+([0-9a-fA-F\-]+)", line)
         if not m_token:
@@ -236,12 +295,12 @@ def discover_local_antigravity_server() -> dict | None:
         priority = 0
         if "math_tutor_workspace" in line or "math-tutor-workspace" in line:
             priority = 2
-        elif "--standalone" in line:
+        elif "--standalone" in line or "--hub" in line:
             priority = 3
         candidates.append((priority, pid, csrf_token))
 
     candidates.sort(key=lambda x: x[0], reverse=True)
-    logger.debug("探测到 %d 个候选 Antigravity language_server 进程: %s", len(candidates), [(p, pid) for p, pid, _ in candidates])
+    logger.debug("探测到 %d 个候选 Antigravity 进程: %s", len(candidates), [(p, pid) for p, pid, _ in candidates])
 
     for priority, pid, csrf_token in candidates:
         try:
@@ -253,31 +312,9 @@ def discover_local_antigravity_server() -> dict | None:
             ports = re.findall(r"127\.0\.0\.1:(\d+)\s+\(LISTEN\)", lsof_out)
             logger.debug("进程 PID=%s (priority=%d) 监听端口列表: %s", pid, priority, ports)
             for port in ports:
-                url = f"http://127.0.0.1:{port}/exa.language_server_pb.LanguageServerService/GetUserStatus"
-                req = urllib.request.Request(
-                    url,
-                    data=b"{}",
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-codeium-csrf-token": csrf_token,
-                    },
-                    method="POST",
-                )
-                try:
-                    with _LOCAL_DIRECT_OPENER.open(req, timeout=2) as resp:
-                        data = json.loads(resp.read().decode("utf-8"))
-                        if "userStatus" in data:
-                            user_name = data["userStatus"].get("name", "Pro User")
-                            logger.debug("✅ 成功验证 Antigravity RPC 服务: PID=%s, Port=%s, User=%s", pid, port, user_name)
-                            return {
-                                "port": int(port),
-                                "csrf_token": csrf_token,
-                                "pid": int(pid),
-                                "user": user_name,
-                            }
-                except Exception as ep:
-                    logger.debug("端口 %s (PID=%s) GetUserStatus 探测未通过: %s", port, pid, ep)
-                    continue
+                verified = _verify_rpc_endpoint(port, csrf_token, pid)
+                if verified:
+                    return verified
         except Exception as e:
             logger.debug("扫描 PID=%s 端口异常: %s", pid, e)
             continue

@@ -23,6 +23,9 @@
   2. **几何双关金句轮播与 AI 专属定制寄语**：推演看板底部展示数学几何双关趣味金句（墨墨背单词气泡风格），并在模型推演完成时自动展示基于题目模型特征的 AI 定制专属寄语。
   3. **单文件独立微课课件导出**：点击右对齐的“保存微课”按钮，弹窗支持自定义文件名与选择保存路径（跨平台支持 Mac/Windows），一键导出纯单文件 HTML（双击即开，零依赖）。
   4. **透明手写电子白板**：Canvas 批注涂鸦层，支持多色画笔、荧光笔、撤销与清空。
+  5. **双模式几何图形重绘（横版 A4 PDF 导出）**：上传原题后可独立点击「📐 图形重绘」，支持「AI 矢量重绘（默认）」与「原图高清裁切」双模式切换，联动 TextIn 清洗开关，复用后台“图转文” Gemini 模型提取所有几何图形（多图分离输出独立 PDF），按横版 A4 居中占长宽 50%、四周留白 ≥25% 排版，通过浏览器标准下载到默认 `Downloads` 文件夹，并提供内嵌进度条与轻量结果预览弹窗。
+  6. **追问外部大模型题词一键导出**：生成解题结果后激活「💬 导出题词」按钮，打包固定引导词、用户补充解题/知识范围要求、图转文（若有，并明确告知外部大模型原题在图转文还是附图中）与全部小问的思路及规范书写过程，一键自动复制并弹出可编辑预览窗。
+  7. **中心化 `prompts/*.md` 热加载提词体系**：全部 6 套 AI 提词集中存放于 `prompts/` 目录（均带顶部说明注释，运行时自动剥离零 Token 浪费），修改保存即热生效。
 - **架构设计要求与约束**：
   1. **插件式配置模式（Strategy / Registry 模式）**：
      - `plugins/base.py` 抽象出 `BaseCleaner`, `BaseTranscriber`, `BaseReasoner`；
@@ -100,17 +103,46 @@
       2. `deepseek_reasoner.py` 在达到超时上限（正文为 0 字符）时误将打草稿的 `reasoning_content` 当成最终 JSON 传给解析器导致报语法错误；
     - **解决方案**：
       1. 引入状态机级的通用修复库 `json-repair`（`0.64.9`），在 [utils.py](file:///Users/dean/Documents/math-tutor-workspace/utils.py) 删除了手写的 `repair_truncated_json()` 及冗长的多阶段正则/`ast.literal_eval` 冗余代码，精简为「阶段 1 标准 `json.loads` ➔ 阶段 2 `_protect_latex_backslashes` + `repair_json` 状态机自愈」两级架构，兼顾 LaTeX 公式无损保护与任意异常符号/截断恢复；
-      2. 在 [deepseek_reasoner.py](file:///Users/dean/Documents/math-tutor-workspace/plugins/reasoners/deepseek_reasoner.py) 剔除把思维链当 JSON 的错误逻辑，补充 `max_tokens: 8192`，并在超时掐断时提供准确直观的人性化提示。
-11. **模型版本单点可配置化改造（方案 A）**：
+      2. 在 [deepseek_reasoner.py](file:///Users/dean/Documents/math-tutor-workspace/plugins/reasoners/deepseek_reasoner.py) 剔除把思维链当 JSON 的错误逻辑；移除曾导致长思考在 8182 chunks 撞墙的硬编码 `max_tokens: 8192`（恢复官方默认 64K 思考+正文总预算），并新增 `finish_reason` 监控与超时友好提示。
+11. **模型版本单点可配置化改造（方案 A）与模型配置简化**：
     - **背景**：此前升级模型版本需同时修改前端 HTML 与后端 6+ 个文件的硬编码默认值；
     - **解决方案**：
-      1. 在 [`config.json`](file:///Users/dean/Documents/math-tutor-workspace/config.json) 集中新增 `models` 节点（统一管理 `model_map`、`reasoner_options`、`transcriber_options`）；
+      1. 在 [`config.json`](file:///Users/dean/Documents/math-tutor-workspace/config.json) 集中管理 `models` 节点（`model_map`、`reasoner_options`）；推理模型保留 `gemini-4-neon-high`（`MODEL_PLACEHOLDER_M532`，默认）、`gemini-4-carbon-medium`（`MODEL_PLACEHOLDER_M437`）、`gemini-4-carbon-high`（`MODEL_PLACEHOLDER_M427`）与 `deepseek-v4-pro` 四个选项，并将推理超时放宽至 900 秒（15 分钟）；图转文字模型仅在后端配置为 `gemini-4-neon-high`（`MODEL_PLACEHOLDER_M532`），前端隐藏具体转录模型选择框，用户只需勾选“是否图转文字”；
       2. [`config.py`](file:///Users/dean/Documents/math-tutor-workspace/config.py) 导出动态读取函数 `get_frontend_models_config()`、`get_model_id()` 与 `DEFAULT_MODEL_SLUG` / `DEFAULT_TRANSCRIPTION_MODEL_SLUG`，[`server.py`](file:///Users/dean/Documents/math-tutor-workspace/server.py)、[`solver.py`](file:///Users/dean/Documents/math-tutor-workspace/solver.py)、[`pipeline.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/pipeline.py) 与各插件全面移除模型字符串硬编码；
-      3. 后端新增 `GET /api/models` 接口，[`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html) 启动时自动拉取并渲染模型下拉列表。后续升级或增减模型仅需编辑 [`config.json`](file:///Users/dean/Documents/math-tutor-workspace/config.json) 这 1 个文件即可热生效。
+      3. 后端提供 `GET /api/models` 接口，[`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html) 启动时自动拉取并渲染推理模型下拉列表。后续升级或增减模型仅需编辑 [`config.json`](file:///Users/dean/Documents/math-tutor-workspace/config.json) 这 1 个文件即可热生效。
 12. **试卷清洗与图转文字完全解耦**：
     - **改进内容**：
       1. 前端 [`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html) 新增独立复选框 **「🧹 是否清洗试卷 (TextIn 去手写涂鸦)」**（默认不勾选，仅勾选时才调用 TextIn），支持与「📝 是否图转文字」自由组合 4 种流水线模式；并优化了 `#dsNotice` 提示的排版防换行挤压；
       2. 后端 [`server.py`](file:///Users/dean/Documents/math-tutor-workspace/server.py)、[`solver.py`](file:///Users/dean/Documents/math-tutor-workspace/solver.py) 与 [`pipeline.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/pipeline.py) 透传 `enableCleaning` / `enable_cleaning`，按清洗状态隔离缓存键，并动态更新推演看板的激活阶段条。
+13. **Antigravity 2.34.0+ 双通道本地 RPC 探测兼容**：
+    - **踩坑经验**：Antigravity 2.34.0 起 `language_server` 改为 `--read_host_bridge_token_from_stdin`，不再把 `--csrf_token` 暴露在 `ps aux` 命令行，导致旧版探测返回 0 个进程启动失败；
+    - **解决方案**：在 [`utils.py`](file:///Users/dean/Documents/math-tutor-workspace/utils.py) 升级 `discover_local_antigravity_server()` 为双通道：首选扫描 `~/.gemini/antigravity/daemon/*.json`（读取 `httpPort` 与 `csrfToken` 并通过 `GetUserStatus` 验证存活），后备兼容扫描 `language_server` 与 `/bin/agy --hub` 进程。
+14. **Gemini RPC 轮询防误杀、截断防切尾与禁调工具约束**：
+    - **踩坑经验**：
+      1. `GENERATING` 状态下仅停顿 8 秒（4 次轮询）就被误杀对话，且 `utils.py` 原本用 `rfind("}")` 会把截断 JSON 末尾已生成的坐标切丢；
+      2. `Gemini 4 Carbon` 吞吐极慢（~36~65 字节/秒）易超时；且 `build_reasoner_prompt()` 漏写禁止调工具约束，导致模型在思考末段误触工具步骤卡死；
+    - **解决方案**：
+      1. 在 [`gemini_rpc_reasoner.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/reasoners/gemini_rpc_reasoner.py) 改为综合监控「步数 + 思考长度 + 正文文本」，`GENERATING` 状态容忍静默阈值提升至 60 秒（30 次轮询），并修复纯思考阶段 `think_len` 日志统计；
+      2. 在 [`utils.py`](file:///Users/dean/Documents/math-tutor-workspace/utils.py) 新增 `_slice_json_root()` 大括号深度追踪，截断时保留末尾全文交由 `json-repair` 补全；
+      3. 在 [`prompts.py`](file:///Users/dean/Documents/math-tutor-workspace/prompts.py) 的 `build_reasoner_prompt()` 补齐 `Do NOT call any tools` 强约束，默认主力推理模型设为高速高精度的 `gemini-4-neon-high`。
+15. **GeoGebra 安全执行网关（终结画板黑框报错弹窗）**：
+    - **踩坑经验**：大模型连续手写 200+ 行 GeoGebra 指令时，反复出现伪指令（`ShowObject`、`SetOpacity`）、小写点名被误解析为 Vector（`rayEndM=(x,y)` 导致 `Undefined variable`）、以及串行手滑（`ShowLabel(angACD, "#94A3B8")`）；
+    - **解决方案**：
+      1. 在 [`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html) 构建统一的 GeoGebra 安全执行网关：小写 `(x,y)` 点名自动升级为首字母大写 Point、伪指令自动翻译（`ShowObject`/`SetOpacity`/`SetLineColor`/`SetLineWidth`/`SetLabel`）、`ShowLabel(obj, "#color")` 串行笔误自动纠偏为 `SetColor`、样式指令执行前做严格参数签名校验与 `ggbApp.exists()` 存在性防呆，并在 `appletOnLoad` 中显式调用 `setErrorDialogsActive(false)`；
+      2. 同步在 [`.antigravity/AGENTS.md`](file:///Users/dean/Documents/math-tutor-workspace/.antigravity/AGENTS.md) 补齐相关绘图铁律；
+      3. **未来长期治本方向（待选）**：可考虑演进为「声明式几何 JSON ➔ 前端编译器」，由前端确定性生成 GeoGebra 指令，彻底免去模型手写 DSL。
+16. **双模式几何图形重绘（`plugins/redraw.py`）与 AI 矢量虚线防脑补**：
+    - **实现成果**：新增 [`plugins/redraw.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/redraw.py) 与 `server.py` 异步任务 API（`/api/redraw`、`/api/redraw/status`、`/api/redraw/download`、`/api/redraw/cancel`），依赖轻量库 `pillow`、`reportlab`、`svglib`（纯 Python SVG 渲染无需 `libcairo`），复用后台“图转文”模型（`DEFAULT_TRANSCRIPTION_MODEL_SLUG`）与 TextIn 清洗缓存；
+    - **踩坑经验**：原图体积较小（~240KB 含多图）时，视觉模型容易把 JPEG 压缩发虚或语义上类似“原三角形”的实线脑补成 `stroke-dasharray="6,4"` 虚线；
+    - **解决方案**：在 [`prompts/redraw_vector.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/redraw_vector.md) 中加入 `SOLID vs. DASHED STRICT RULE`，强制默认全为实线，严禁因印刷偏浅或语义脑补画虚线，同时在预览弹窗提供一键切「✂️ 原图高清裁切」兜底。
+17. **追问外部大模型题词导出与中心化 `prompts/*.md` 热加载重构**：
+    - **实现成果**：
+      1. 在 [`solver.py`](file:///Users/dean/Documents/math-tutor-workspace/solver.py) 将 `problemDescription`（`lesson.transcription`）与用户补充解题要求（`lesson.extraNote`）一并持久化进 `lesson.js`；
+      2. 在 [`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html) 新增模块 9（导出追问大模型题词），支持自动区分有无图转文（并在提词正文明确告知后续大模型原题在图转文还是附图中）、自动注入最高优先级「用户补充解题与知识范围要求」、一键自动复制并弹窗预览；
+      3. 将散落各处的 6 套提词全部抽离至 `prompts/*.md`（[`transcription.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/transcription.md)、[`reasoner.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/reasoner.md)、[`direct_solve.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/direct_solve.md)、[`redraw_vector.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/redraw_vector.md)、[`redraw_crop.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/redraw_crop.md)、[`followup_export.md`](file:///Users/dean/Documents/math-tutor-workspace/prompts/followup_export.md)），重构 [`prompts.py`](file:///Users/dean/Documents/math-tutor-workspace/prompts.py) 为热加载引擎；
+    - **避坑规范**：
+      1. `prompts/` 目录**严禁放入 `__init__.py`**，确保 `import prompts` 始终加载根目录模块 `prompts.py` 而不被命名空间包遮蔽；
+      2. 每个 `.md` 顶部使用 `<!-- ... -->` 详述用途与占位符，`prompts.py` 加载时自动剥离注释，采用 `{{KEY}}` 显式替换避免与 JSON `{}` 和 LaTeX 公式冲突。
 
 ---
 
@@ -122,17 +154,18 @@
   - [`plugins/base.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/base.py)：三大角色抽象基类 (`BaseCleaner`, `BaseTranscriber`, `BaseReasoner`)。
   - [`plugins/registry.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/registry.py)：热插拔插件注册表与动态工厂。
   - [`plugins/pipeline.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/pipeline.py)：三阶段流水线调度器（含指纹缓存与耗时统计）。
+  - [`plugins/redraw.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/redraw.py)：双模式几何图形提取、重绘与横版 A4 居中 50% 留白 PDF 引擎。
   - [`plugins/cleaners/textin_cleaner.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/cleaners/textin_cleaner.py)：TextIn 去手写清洗器。
   - [`plugins/transcribers/gemini_rpc_transcriber.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/transcribers/gemini_rpc_transcriber.py)：Gemini 空间拓扑与题设转录器。
   - [`plugins/reasoners/deepseek_reasoner.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/reasoners/deepseek_reasoner.py)：DeepSeek SSE 流式深度推理与板书架构师。
   - [`plugins/reasoners/gemini_rpc_reasoner.py`](file:///Users/dean/Documents/math-tutor-workspace/plugins/reasoners/gemini_rpc_reasoner.py)：本地 Antigravity Pro 免费极速推演架构师。
-- **服务、调度与通用工具**：
-  - [`server.py`](file:///Users/dean/Documents/math-tutor-workspace/server.py)：集成启动凭证自检、多线程 HTTP 服务与全链路 DEBUG 日志记录。
-  - [`solver.py`](file:///Users/dean/Documents/math-tutor-workspace/solver.py)：流水线总入口与微课持久化调度。
+- **服务、调度、提词与通用工具**：
+  - [`server.py`](file:///Users/dean/Documents/math-tutor-workspace/server.py)：集成启动凭证自检、多线程 HTTP 服务、`/api/redraw*` 图形重绘异步任务、`/api/prompts/followup` 模板下发与全链路 DEBUG 日志记录。
+  - [`solver.py`](file:///Users/dean/Documents/math-tutor-workspace/solver.py)：流水线总入口与微课持久化调度（含 `transcription` 与 `extraNote` 持久化）。
   - [`config.py`](file:///Users/dean/Documents/math-tutor-workspace/config.py)：全局 DEBUG 日志器、配置加载与路径常量导出。
-  - [`prompts.py`](file:///Users/dean/Documents/math-tutor-workspace/prompts.py)：提示词构造模块（单一信任源，消除重复注入）。
-  - [`utils.py`](file:///Users/dean/Documents/math-tutor-workspace/utils.py)：原生直连 `agy_rpc`、进程探测、四级 JSON 自愈提取管线、原生 `sips` 图像瘦身引擎与统一网络 Opener 工厂。
-  - [`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html)：单页 Web App 主界面（模块化 7 大系统：Canvas 手绘层 + GeoGebra 引擎 + 核心控制器 + 上传控制 + 几何金句轮播 + 任务看板 + 独立课件导出）。
+  - [`prompts.py`](file:///Users/dean/Documents/math-tutor-workspace/prompts.py) 与 `prompts/*.md`（6 个带顶部说明注释的热加载模板）：中心化 AI 提词管理引擎（以 `.antigravity/AGENTS.md` 为单一信任源，自动剥离注释块）。
+  - [`utils.py`](file:///Users/dean/Documents/math-tutor-workspace/utils.py)：原生直连 `agy_rpc`、双通道 Antigravity RPC 探测（daemon 文件 + 进程扫描）、`json-repair` 状态机自愈与 `_slice_json_root()` 截取、原生 `sips` 图像瘦身引擎与统一网络 Opener 工厂。
+  - [`viewer.html`](file:///Users/dean/Documents/math-tutor-workspace/viewer.html)：单页 Web App 主界面（模块化 9 大系统：Canvas 手绘层 + GeoGebra 安全执行网关 + 核心控制器 + 上传控制 + 几何金句轮播 + 任务看板 + 独立课件导出 + 图形重绘与预览 + 追问大模型题词导出）。
   - [`README.md`](file:///Users/dean/Documents/math-tutor-workspace/README.md)：项目技术文档与使用部署说明。
 - **测试与验证手段**：
   - 全量 Python 文件语法编译：`python3 -m py_compile *.py plugins/*.py plugins/*/*.py`

@@ -77,6 +77,11 @@ def solve_problem_automatically(
     )
 
     lesson_data = pipe_res["lessonData"]
+    problem_desc = (pipe_res.get("problemDescription") or "").strip()
+    if enable_transcription and problem_desc and isinstance(lesson_data, dict):
+        lesson_data["transcription"] = problem_desc
+    if extra_note and extra_note.strip() and isinstance(lesson_data, dict):
+        lesson_data["extraNote"] = extra_note.strip()
 
     # 覆写到工作区的 lesson.js 中持久化
     js_content = "window.LESSON_DATA = " + json.dumps(lesson_data, ensure_ascii=False, indent=2) + ";\n"

@@ -174,45 +174,50 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     },
     "transcriber": {
         "gemini_rpc": {
-            "model_slug": "gemini-4-hydrogen-xhigh",
+            "model_slug": "gemini-4-neon-high",
             "timeout": 300,
             "poll_interval": 1.5
         }
     },
     "reasoner": {
         "gemini_rpc": {
-            "model_slug": "gemini-4-hydrogen-xhigh",
-            "timeout": 600,
+            "model_slug": "gemini-4-neon-high",
+            "timeout": 900,
             "poll_interval": 2.0
         },
         "deepseek": {
             "base_url": "https://api.deepseek.com",
             "model": "deepseek-v4-pro",
             "temperature": 0.3,
-            "timeout": 600,
+            "timeout": 900,
             "use_proxy": False
         }
     },
     "models": {
         "model_map": {
+            "gemini-4-carbon-high": "MODEL_PLACEHOLDER_M427",
+            "gemini-4-carbon-medium": "MODEL_PLACEHOLDER_M437",
+            "gemini-4-carbon-low": "MODEL_PLACEHOLDER_M438",
+            "gemini-4-neon-xhigh": "MODEL_PLACEHOLDER_M535",
+            "gemini-4-neon-high": "MODEL_PLACEHOLDER_M532",
+            "gemini-4-neon-medium": "MODEL_PLACEHOLDER_M533",
+            "gemini-4-neon-low": "MODEL_PLACEHOLDER_M534",
+            "gemini-4-argon-high": "MODEL_PLACEHOLDER_M417",
+            "gemini-4-argon-medium": "MODEL_PLACEHOLDER_M418",
+            "gemini-4-argon-low": "MODEL_PLACEHOLDER_M419",
             "gemini-4-hydrogen-xhigh": "MODEL_PLACEHOLDER_M528",
             "gemini-4-hydrogen-high": "MODEL_PLACEHOLDER_M525",
             "gemini-4-hydrogen-medium": "MODEL_PLACEHOLDER_M526",
             "gemini-4-hydrogen-low": "MODEL_PLACEHOLDER_M527",
-            "gemini-4-argon-high": "MODEL_PLACEHOLDER_M417",
-            "gemini-4-argon-medium": "MODEL_PLACEHOLDER_M418",
             "gemini-3.8-flash-high": "MODEL_PLACEHOLDER_M318",
             "gemini-3.8-flash-medium": "MODEL_PLACEHOLDER_M319",
             "gemini-3.8-flash-low": "MODEL_PLACEHOLDER_M320"
         },
         "reasoner_options": [
-            {"value": "gemini-4-hydrogen-xhigh", "label": "Gemini 4 Hydrogen XHigh - 极致深度推演 (默认)", "default": True},
-            {"value": "gemini-4-argon-high", "label": "Gemini 4 Argon High (Pro) - 深度旗舰推演"},
+            {"value": "gemini-4-neon-high", "label": "Gemini 4 Neon High - 极速深度推演 (默认)", "default": True},
+            {"value": "gemini-4-carbon-medium", "label": "Gemini 4 Carbon Medium - 均衡深度推演"},
+            {"value": "gemini-4-carbon-high", "label": "Gemini 4 Carbon High - 极致深度推演"},
             {"value": "deepseek-v4-pro", "label": "DeepSeek-V4-Pro (deepseek-v4-pro) - 旗舰深度推理"}
-        ],
-        "transcriber_options": [
-            {"value": "gemini-4-hydrogen-medium", "label": "Gemini 4 Hydrogen Medium (极速转录)"},
-            {"value": "gemini-4-hydrogen-xhigh", "label": "Gemini 4 Hydrogen XHigh (极致思考等级 - 默认)", "default": True}
         ]
     }
 }
@@ -252,8 +257,8 @@ APP_CONFIG: Dict[str, Any] = load_app_config()
 SERVER_HOST: str = APP_CONFIG.get("server", {}).get("host", "0.0.0.0")
 SERVER_PORT: int = APP_CONFIG.get("server", {}).get("port", 8765)
 
-DEFAULT_MODEL_SLUG: str = APP_CONFIG.get("reasoner", {}).get("gemini_rpc", {}).get("model_slug", "gemini-4-hydrogen-xhigh")
-DEFAULT_TRANSCRIPTION_MODEL_SLUG: str = APP_CONFIG.get("transcriber", {}).get("gemini_rpc", {}).get("model_slug", "gemini-4-hydrogen-xhigh")
+DEFAULT_MODEL_SLUG: str = APP_CONFIG.get("reasoner", {}).get("gemini_rpc", {}).get("model_slug", "gemini-4-neon-high")
+DEFAULT_TRANSCRIPTION_MODEL_SLUG: str = APP_CONFIG.get("transcriber", {}).get("gemini_rpc", {}).get("model_slug", "gemini-4-neon-high")
 
 MODEL_MAP: dict[str, str] = {
     **DEFAULT_CONFIG["models"]["model_map"],
@@ -272,19 +277,17 @@ def get_model_id(model_slug: str) -> str:
         **cfg.get("models", {}).get("model_map", {}),
     }
     default_slug = cfg.get("reasoner", {}).get("gemini_rpc", {}).get("model_slug", DEFAULT_MODEL_SLUG)
-    return dynamic_map.get(model_slug) or dynamic_map.get(default_slug) or "MODEL_PLACEHOLDER_M528"
+    return dynamic_map.get(model_slug) or dynamic_map.get(default_slug) or "MODEL_PLACEHOLDER_M532"
 
 
 def get_frontend_models_config() -> Dict[str, Any]:
     """
-    返回供前端下拉框动态渲染的推理与转录模型列表配置（单一配置源）。
+    返回供前端下拉框动态渲染的推理模型列表配置（图转文字模型仅在后端维护，不再前端选择）。
     """
     cfg = load_app_config()
     models_cfg = cfg.get("models", {})
     default_models = DEFAULT_CONFIG["models"]
     return {
         "reasonerOptions": models_cfg.get("reasoner_options") or default_models["reasoner_options"],
-        "transcriberOptions": models_cfg.get("transcriber_options") or default_models["transcriber_options"],
         "defaultReasoner": cfg.get("reasoner", {}).get("gemini_rpc", {}).get("model_slug", DEFAULT_MODEL_SLUG),
-        "defaultTranscriber": cfg.get("transcriber", {}).get("gemini_rpc", {}).get("model_slug", DEFAULT_TRANSCRIPTION_MODEL_SLUG),
     }

@@ -1402,6 +1402,386 @@
             cursor: not-allowed;
         }
 
+        /* ==========================================
+           图形重绘控件与内嵌进度条样式
+           ========================================== */
+        .redraw-section {
+            margin-top: 2px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(148, 163, 184, 0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .redraw-mode-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .redraw-mode-label {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .redraw-mode-switch {
+            display: inline-flex;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--panel-border);
+            border-radius: 7px;
+            padding: 2px;
+            gap: 2px;
+            flex: 1;
+        }
+
+        .redraw-mode-opt {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 5px 6px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .redraw-mode-opt:hover {
+            color: #e2e8f0;
+        }
+
+        .redraw-mode-opt.active {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(6, 182, 212, 0.25));
+            color: #6ee7b7;
+            box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+        }
+
+        .redraw-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #0d9488, #0284c7);
+            color: #ffffff;
+            border: 1px solid rgba(94, 234, 212, 0.35);
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 3px 12px rgba(13, 148, 136, 0.28);
+        }
+
+        .redraw-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #0f766e, #0369a1);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 16px rgba(13, 148, 136, 0.42);
+        }
+
+        .redraw-btn:disabled {
+            opacity: 0.48;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .redraw-progress-wrap {
+            display: none;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 8px;
+            padding: 10px 12px;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .redraw-progress-wrap.active {
+            display: flex;
+        }
+
+        .redraw-progress-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+
+        .redraw-progress-pct {
+            color: #34d399;
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+        }
+
+        .redraw-progress-track {
+            width: 100%;
+            height: 7px;
+            background: rgba(51, 65, 85, 0.85);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .redraw-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #10b981, #38bdf8);
+            border-radius: 999px;
+            transition: width 0.35s ease;
+        }
+
+        .redraw-progress-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11.5px;
+            color: #94a3b8;
+        }
+
+        .redraw-cancel-btn {
+            background: rgba(244, 63, 94, 0.16);
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            color: #fda4af;
+            border-radius: 5px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .redraw-cancel-btn:hover {
+            background: rgba(244, 63, 94, 0.32);
+            color: #fff;
+        }
+
+        /* 图形重绘结果预览弹窗 */
+        .redraw-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.78);
+            backdrop-filter: blur(6px);
+            z-index: 9500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .redraw-modal-overlay.active {
+            display: flex;
+        }
+
+        .redraw-modal {
+            width: 100%;
+            max-width: 780px;
+            max-height: 86vh;
+            background: #0f172a;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 14px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .redraw-modal-header {
+            padding: 14px 20px;
+            background: rgba(30, 41, 59, 0.75);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .redraw-modal-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .redraw-modal-body {
+            padding: 18px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .redraw-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+        }
+
+        .redraw-fig-card {
+            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .redraw-fig-preview-box {
+            background: #ffffff;
+            border-radius: 6px;
+            aspect-ratio: 297 / 210;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16%;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+        }
+
+        .redraw-fig-preview-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .redraw-fig-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12.5px;
+            color: #e2e8f0;
+        }
+
+        .redraw-fig-dl-btn {
+            background: rgba(56, 189, 248, 0.18);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #7dd3fc;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .redraw-fig-dl-btn:hover {
+            background: rgba(56, 189, 248, 0.32);
+            color: #fff;
+        }
+
+        .redraw-modal-footer {
+            padding: 12px 20px;
+            background: rgba(30, 41, 59, 0.65);
+            border-top: 1px solid rgba(148, 163, 184, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .redraw-fallback-btn {
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            color: #fde68a;
+            border-radius: 7px;
+            padding: 7px 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .redraw-fallback-btn:hover {
+            background: rgba(245, 158, 11, 0.3);
+            color: #fff;
+        }
+
+        /* ==========================================
+           导出追问大模型题词按钮与预览弹窗样式
+           ========================================== */
+        .export-prompt-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #ffffff;
+            border: 1px solid rgba(196, 181, 253, 0.38);
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 3px 12px rgba(99, 102, 241, 0.28);
+            margin-top: 2px;
+        }
+
+        .export-prompt-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 16px rgba(99, 102, 241, 0.42);
+        }
+
+        .export-prompt-btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .prompt-hint-banner {
+            font-size: 12.5px;
+            line-height: 1.55;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            background: rgba(14, 165, 233, 0.12);
+            color: #bae6fd;
+        }
+
+        .prompt-hint-banner.warn {
+            border-color: rgba(245, 158, 11, 0.45);
+            background: rgba(245, 158, 11, 0.12);
+            color: #fde68a;
+        }
+
+        .prompt-modal-textarea {
+            width: 100%;
+            min-height: 320px;
+            max-height: 52vh;
+            background: rgba(15, 23, 42, 0.92);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12.5px;
+            line-height: 1.65;
+            resize: vertical;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        .prompt-modal-textarea:focus {
+            border-color: #818cf8;
+            box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.22);
+        }
+
         .status-box {
             font-size: 13px;
             line-height: 1.55;
@@ -2134,8 +2514,9 @@
                 <div>
                     <label class="field-label">推理大模型 (Reasoner)</label>
                     <select id="modelSelect" style="margin-top:4px;" onchange="handleModelChange()">
-                        <option value="gemini-4-hydrogen-xhigh" selected>Gemini 4 Hydrogen XHigh - 极致深度推演 (默认)</option>
-                        <option value="gemini-4-argon-high">Gemini 4 Argon High (Pro) - 深度旗舰推演</option>
+                        <option value="gemini-4-neon-high" selected>Gemini 4 Neon High - 极速深度推演 (默认)</option>
+                        <option value="gemini-4-carbon-medium">Gemini 4 Carbon Medium - 均衡深度推演</option>
+                        <option value="gemini-4-carbon-high">Gemini 4 Carbon High - 极致深度推演</option>
                         <option value="deepseek-v4-pro">DeepSeek-V4-Pro (deepseek-v4-pro) - 旗舰深度推理</option>
                     </select>
                 </div>
@@ -2163,17 +2544,8 @@
                     <div id="transcribeSubtext" style="font-size:11px; color:#38bdf8; margin-top:5px; line-height:1.4;">
                         ✨ 空间转录流水线：原图 ➔ Gemini 空间拓扑转录 ➔ 大模型解题
                     </div>
-
-                    <div id="transcribeModelWrapper" style="margin-top:8px;">
-                        <div style="font-size:11px; color:#94a3b8; margin-bottom:4px;">
-                            <div style="white-space:nowrap;">Gemini 图转文字模型</div>
-                            <div id="dsNotice" style="color:#f59e0b; display:none; font-size:10.5px; margin-top:2px;">🔒
-                                DeepSeek 仅支持文本，转录已强制锁定开启</div>
-                        </div>
-                        <select id="transcribeModelSelect" style="width:100%; font-size:12px; padding:6px 8px;">
-                            <option value="gemini-4-hydrogen-medium">Gemini 4 Hydrogen Medium (极速转录)</option>
-                            <option value="gemini-4-hydrogen-xhigh" selected>Gemini 4 Hydrogen XHigh (极致思考等级 - 默认)</option>
-                        </select>
+                    <div id="dsNotice" style="color:#f59e0b; display:none; font-size:10.5px; margin-top:5px;">
+                        🔒 DeepSeek 仅支持文本，图转文字已强制锁定开启
                     </div>
                 </div>
 
@@ -2189,6 +2561,42 @@
                 </div>
 
                 <button class="submit-btn" id="submitBtn" onclick="submitProblem()">✨ 提交并自动生成微课</button>
+
+                <div class="redraw-section" id="redrawSection">
+                    <div class="redraw-mode-row">
+                        <span class="redraw-mode-label">重绘方式</span>
+                        <div class="redraw-mode-switch" role="group" aria-label="图形重绘模式切换">
+                            <button type="button" class="redraw-mode-opt active" id="redrawModeVectorBtn"
+                                onclick="setRedrawMode('vector')" title="AI 重新绘制纯白底高清矢量 SVG 并导出横版 A4 PDF">✨ AI 矢量重绘</button>
+                            <button type="button" class="redraw-mode-opt" id="redrawModeCropBtn"
+                                onclick="setRedrawMode('crop')" title="精准裁切原图几何图形、去底灰锐化放大并导出横版 A4 PDF">✂️ 原图高清裁切</button>
+                        </div>
+                    </div>
+                    <button type="button" class="redraw-btn" id="redrawBtn" onclick="startFigureRedraw()" disabled
+                        title="提取题目中的所有几何图形，按横版 A4 居中 50% 留白排版，逐图下载为独立 PDF">
+                        <span>📐</span>
+                        <span id="redrawBtnText">图形重绘（导出横版 A4 PDF）</span>
+                    </button>
+                    <div class="redraw-progress-wrap" id="redrawProgressWrap">
+                        <div class="redraw-progress-head">
+                            <span id="redrawProgressTitle">正在提取几何图形...</span>
+                            <span class="redraw-progress-pct" id="redrawProgressPct">0%</span>
+                        </div>
+                        <div class="redraw-progress-track">
+                            <div class="redraw-progress-fill" id="redrawProgressFill"></div>
+                        </div>
+                        <div class="redraw-progress-foot">
+                            <span id="redrawProgressMsg">准备处理...</span>
+                            <button type="button" class="redraw-cancel-btn" onclick="cancelFigureRedraw()">取消</button>
+                        </div>
+                    </div>
+
+                    <button type="button" class="export-prompt-btn" id="exportPromptBtn" onclick="openExportPromptModal()" disabled
+                        title="将固定引导词、图转文（如有）与当前解题答案打包并复制到剪贴板，方便粘贴到外部大模型继续追问">
+                        <span>💬</span>
+                        <span>导出题词（继续追问大模型）</span>
+                    </button>
+                </div>
 
                 <div class="status-box" id="statusBox"></div>
             </div>
@@ -2600,6 +3008,9 @@
             "useBrowserForJS": false,
             "appletOnLoad": function (api) {
                 ggbApp = api;
+                if (typeof api.setErrorDialogsActive === 'function') {
+                    api.setErrorDialogsActive(false);
+                }
                 hideGgbLoading();
                 resizeDrawingCanvas();
                 if (typeof window.LESSON_DATA !== 'undefined' && window.LESSON_DATA) {
@@ -2647,7 +3058,6 @@
                 };
 
                 populateSelect(document.getElementById('modelSelect'), data.reasonerOptions, data.defaultReasoner);
-                populateSelect(document.getElementById('transcribeModelSelect'), data.transcriberOptions, data.defaultTranscriber);
                 handleModelChange();
             } catch (err) {
                 console.warn("动态加载模型配置失败，使用页面内置兜底选项:", err);
@@ -2690,6 +3100,7 @@
             lesson = data;
             initTabs();
             loadQuestion(0);
+            updateExportPromptButtonState();
         }
 
         function initTabs() {
@@ -2737,29 +3148,82 @@
 
             // 记录所有命令中定义的 Angle(P1, V, P2)，规避不同语言环境下 getCommandString 的差异
             const angleDefs = {};
+            // 收集并修复小写开头坐标定义（GeoGebra 中小写 (x,y) 会被当成 Vector 而非 Point，导致 Segment/Angle 报错）
+            const lowerPointRenames = {};
             for (let i = 0; i <= curStepIdx; i++) {
                 const cmds = q.steps[i].ggbCommands || [];
-                cmds.forEach(cmd => {
-                    // 拦截大模型常编造的伪指令 ShowObject(obj, false/true)，转换为 GeoGebra 原生 API
+                cmds.forEach(rawCmd => {
+                    const lowPt = rawCmd.match(/^([a-z][A-Za-z0-9_]*)\s*=\s*\(\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*\)$/);
+                    if (lowPt) {
+                        const oldName = lowPt[1];
+                        lowerPointRenames[oldName] = oldName.charAt(0).toUpperCase() + oldName.slice(1);
+                    }
+                });
+            }
+            const lowerRenameKeys = Object.keys(lowerPointRenames);
+
+            for (let i = 0; i <= curStepIdx; i++) {
+                const cmds = q.steps[i].ggbCommands || [];
+                cmds.forEach(rawCmd => {
+                    let cmd = rawCmd;
+                    if (lowerRenameKeys.length > 0) {
+                        lowerRenameKeys.forEach(oldName => {
+                            cmd = cmd.replace(new RegExp(`\\b${oldName}\\b`, 'g'), lowerPointRenames[oldName]);
+                        });
+                    }
+
+                    // 统一 GeoGebra 安全执行网关：伪指令翻译 + 参数签名校验 + 错配纠偏 + 对象存在性防呆
                     const showObjMatch = cmd.match(/^ShowObject\s*\(\s*([^,]+?)\s*,\s*(true|false)\s*\)$/i);
                     if (showObjMatch) {
                         const targetObj = showObjMatch[1].trim();
                         const visible = showObjMatch[2].toLowerCase() === 'true';
-                        if (typeof ggbApp.setVisible === 'function') {
-                            ggbApp.setVisible(targetObj, visible);
-                        }
-                        if (!visible && typeof ggbApp.setLabelVisible === 'function') {
-                            ggbApp.setLabelVisible(targetObj, false);
+                        if (typeof ggbApp.exists !== 'function' || ggbApp.exists(targetObj)) {
+                            if (typeof ggbApp.setVisible === 'function') ggbApp.setVisible(targetObj, visible);
+                            if (!visible && typeof ggbApp.setLabelVisible === 'function') ggbApp.setLabelVisible(targetObj, false);
                         }
                         return;
                     }
 
-                    // 自动翻译常见大模型自造 GeoGebra 伪指令为官方标准命令
-                    const normalizedCmd = cmd
+                    // 1. 常见大模型自造伪指令自动翻译
+                    let normalizedCmd = cmd.trim()
                         .replace(/^SetOpacity\s*\(/i, 'SetFilling(')
                         .replace(/^Set(?:Line|Point)Color\s*\(/i, 'SetColor(')
                         .replace(/^SetLineWidth\s*\(/i, 'SetLineThickness(')
                         .replace(/^SetLabel\s*\(/i, 'ShowLabel(');
+
+                    // 2. 纠偏大模型串行手滑：例如 ShowLabel(obj, "#94A3B8") -> SetColor(obj, "#94A3B8")
+                    const misTypedShowLabel = normalizedCmd.match(/^ShowLabel\s*\(\s*([A-Za-z0-9_']+)\s*,\s*(["']#[0-9a-fA-F]{3,8}["'])\s*\)$/i);
+                    if (misTypedShowLabel) {
+                        normalizedCmd = `SetColor(${misTypedShowLabel[1]}, ${misTypedShowLabel[2]})`;
+                    }
+
+                    // 3. 样式与控制命令的严格签名校验 + 目标对象存在性校验（非法指令直接拦截，杜绝黑框弹窗）
+                    const styleMatch = normalizedCmd.match(/^(SetColor|SetLineStyle|SetLineThickness|SetFilling|SetDecoration|ShowLabel|SetVisibleInView|SetPointSize|SetPointStyle)\s*\(([\s\S]*)\)$/i);
+                    if (styleMatch) {
+                        const fnName = styleMatch[1].toLowerCase();
+                        const args = styleMatch[2].split(',').map(a => a.trim());
+                        const targetObj = args[0] || '';
+                        if (!targetObj || (typeof ggbApp.exists === 'function' && !ggbApp.exists(targetObj))) {
+                            console.warn(`[GGB跳过] 目标对象不存在，跳过指令: ${normalizedCmd}`);
+                            return;
+                        }
+                        if (fnName === 'showlabel' && (args.length !== 2 || !/^(true|false)$/i.test(args[1]))) {
+                            console.warn(`[GGB跳过] ShowLabel 参数非法: ${normalizedCmd}`);
+                            return;
+                        }
+                        if (fnName === 'setcolor' && !(args.length === 2 && /^["'][^"']+["']$/.test(args[1])) && !(args.length === 4 && args.slice(1).every(v => !isNaN(Number(v))))) {
+                            console.warn(`[GGB跳过] SetColor 参数非法: ${normalizedCmd}`);
+                            return;
+                        }
+                        if (['setlinestyle', 'setlinethickness', 'setfilling', 'setdecoration', 'setpointsize', 'setpointstyle'].includes(fnName) && (args.length !== 2 || isNaN(Number(args[1])))) {
+                            console.warn(`[GGB跳过] 数值样式参数非法: ${normalizedCmd}`);
+                            return;
+                        }
+                        if (fnName === 'setvisibleinview' && (args.length !== 3 || isNaN(Number(args[1])) || !/^(true|false)$/i.test(args[2]))) {
+                            console.warn(`[GGB跳过] SetVisibleInView 参数非法: ${normalizedCmd}`);
+                            return;
+                        }
+                    }
 
                     const m = normalizedCmd.match(/^([A-Za-z0-9_]+)\s*=\s*Angle\s*\(\s*([A-Za-z0-9_']+)\s*,\s*([A-Za-z0-9_']+)\s*,\s*([A-Za-z0-9_']+)\s*\)/i);
                     if (m) {
@@ -3261,7 +3725,8 @@
                     const img = document.getElementById('previewImg');
                     img.src = currentImageBase64;
                     img.style.display = 'inline-block';
-                    showStatus(`✅ 题目图片已就绪 (${Math.round(file.size / 1024)} KB)，点击上方按钮即可全自动生成微课！`, "#38bdf8");
+                    updateRedrawButtonState();
+                    showStatus(`✅ 题目图片已就绪 (${Math.round(file.size / 1024)} KB)，可生成微课或直接点击【图形重绘】导出 A4 PDF！`, "#38bdf8");
                     return;
                 }
 
@@ -3291,7 +3756,8 @@
                     const img = document.getElementById('previewImg');
                     img.src = currentImageBase64;
                     img.style.display = 'inline-block';
-                    showStatus(`✅ 题目图片已智能优化就绪 (${(file.size / 1048576).toFixed(1)} MB ➔ ${compKb} KB)，点击上方按钮即可生成微课！`, "#38bdf8");
+                    updateRedrawButtonState();
+                    showStatus(`✅ 题目图片已智能优化就绪 (${(file.size / 1048576).toFixed(1)} MB ➔ ${compKb} KB)，可生成微课或直接点击【图形重绘】导出 A4 PDF！`, "#38bdf8");
                 };
                 tempImg.src = rawDataUrl;
             };
@@ -3310,33 +3776,21 @@
             const model = modelSelect.value;
             const check = document.getElementById('transcribeCheck');
             const dsNotice = document.getElementById('dsNotice');
-            const transSelect = document.getElementById('transcribeModelSelect');
 
             if (model.startsWith('deepseek')) {
                 // DeepSeek 选定时：必须开启图转文字，强制勾选并置灰锁定 checkbox
                 check.checked = true;
                 check.disabled = true;
                 dsNotice.style.display = 'block';
-                transSelect.disabled = false;
-                transSelect.style.opacity = '1';
-                transSelect.style.cursor = 'default';
             } else {
                 // Gemini 选定时：解除锁定
                 check.disabled = false;
                 dsNotice.style.display = 'none';
-                transSelect.disabled = !check.checked;
-                transSelect.style.opacity = check.checked ? '1' : '0.4';
-                transSelect.style.cursor = check.checked ? 'default' : 'not-allowed';
             }
             updateTranscribeUi();
         }
 
         function handleTranscribeCheckChange() {
-            const check = document.getElementById('transcribeCheck');
-            const transSelect = document.getElementById('transcribeModelSelect');
-            transSelect.disabled = !check.checked;
-            transSelect.style.opacity = check.checked ? '1' : '0.4';
-            transSelect.style.cursor = check.checked ? 'default' : 'not-allowed';
             updateTranscribeUi();
         }
 
@@ -3697,8 +4151,6 @@
             const note = rawNote.trim();
             const enableCleaning = !!(document.getElementById('cleanCheck') && document.getElementById('cleanCheck').checked);
             const enableTranscription = document.getElementById('transcribeCheck').checked;
-            const transSelect = document.getElementById('transcribeModelSelect');
-            const transcriptionModel = transSelect.value;
 
             // 前端校验：若选择 DeepSeek，必须开启图转文字
             if (model.startsWith('deepseek') && !enableTranscription) {
@@ -3797,7 +4249,6 @@
                         model: model,
                         enableCleaning: enableCleaning,
                         enableTranscription: enableTranscription,
-                        transcriptionModel: transcriptionModel,
                         note: note
                     }),
                     signal: _currentAbortController.signal
@@ -4192,9 +4643,15 @@
                 }
             });
 
-            // 移除保存弹窗 DOM，避免单文件中携带重复弹窗
+            // 移除保存弹窗与图形重绘弹窗 DOM，避免单文件中携带多余弹窗
             const saveModalInClone = clone.querySelector('#saveLessonModal');
             if (saveModalInClone) saveModalInClone.remove();
+            const redrawModalInClone = clone.querySelector('#redrawPreviewModal');
+            if (redrawModalInClone) redrawModalInClone.remove();
+            const exportPromptModalInClone = clone.querySelector('#exportPromptModal');
+            if (exportPromptModalInClone) exportPromptModalInClone.remove();
+            const redrawProgInClone = clone.querySelector('#redrawProgressWrap');
+            if (redrawProgInClone) redrawProgInClone.classList.remove('active');
 
             // 恢复思路与中考解答为初始占位符
             const thoughtBody = clone.querySelector('#thoughtBody');
@@ -4249,6 +4706,456 @@ window.ORIGINAL_IMAGE_B64 = ${JSON.stringify(currentImageBase64 || "")};
             document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 2000);
             return true;
+        }
+
+        // ==========================================
+        // 模块 8: 几何图形重绘与横版 A4 PDF 导出系统
+        // ==========================================
+        let currentRedrawMode = 'vector'; // 'vector' | 'crop'
+        let activeRedrawTaskId = null;
+        let redrawPollTimer = null;
+        let lastCompletedRedrawTask = null;
+
+        function setRedrawMode(mode) {
+            currentRedrawMode = (mode === 'crop') ? 'crop' : 'vector';
+            const vBtn = document.getElementById('redrawModeVectorBtn');
+            const cBtn = document.getElementById('redrawModeCropBtn');
+            if (vBtn) vBtn.classList.toggle('active', currentRedrawMode === 'vector');
+            if (cBtn) cBtn.classList.toggle('active', currentRedrawMode === 'crop');
+        }
+
+        function updateRedrawButtonState() {
+            const btn = document.getElementById('redrawBtn');
+            if (!btn) return;
+            const hasImage = Boolean(currentImageBase64 && currentImageBase64.length > 20);
+            const isRunning = Boolean(activeRedrawTaskId);
+            btn.disabled = !hasImage || isRunning;
+        }
+
+        function updateRedrawProgressUI(visible, pct = 0, title = '', msg = '') {
+            const wrap = document.getElementById('redrawProgressWrap');
+            const fill = document.getElementById('redrawProgressFill');
+            const pctEl = document.getElementById('redrawProgressPct');
+            const titleEl = document.getElementById('redrawProgressTitle');
+            const msgEl = document.getElementById('redrawProgressMsg');
+            if (!wrap) return;
+            wrap.classList.toggle('active', visible);
+            if (fill) fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+            if (pctEl) pctEl.innerText = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+            if (titleEl && title) titleEl.innerText = title;
+            if (msgEl && msg) msgEl.innerText = msg;
+        }
+
+        async function startFigureRedraw(modeOverride = null) {
+            if (!currentImageBase64) {
+                showToast('⚠️ 请先上传或粘贴一道包含几何图形的题目图片', 'warning', 3200);
+                return;
+            }
+            if (activeRedrawTaskId) {
+                showToast('⏳ 已有图形重绘任务正在进行中，请稍候...', 'info', 2500);
+                return;
+            }
+
+            if (modeOverride === 'vector' || modeOverride === 'crop') {
+                setRedrawMode(modeOverride);
+            }
+            closeRedrawPreviewModal();
+
+            const enableCleaning = !!(document.getElementById('cleanCheck') && document.getElementById('cleanCheck').checked);
+            const modeLabel = currentRedrawMode === 'vector' ? 'AI 矢量重绘' : '原图高清裁切';
+
+            const btn = document.getElementById('redrawBtn');
+            const btnText = document.getElementById('redrawBtnText');
+            if (btn) btn.disabled = true;
+            if (btnText) btnText.innerText = `正在执行${modeLabel}...`;
+
+            updateRedrawProgressUI(
+                true,
+                4,
+                `📐 ${modeLabel}${enableCleaning ? ' (含试卷清洗)' : ''}`,
+                '正在提交题目图片到后台处理...'
+            );
+
+            try {
+                const resp = await fetch('/api/redraw', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        imageBase64: currentImageBase64,
+                        mode: currentRedrawMode,
+                        enableCleaning: enableCleaning,
+                    }),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    throw new Error(data.error || '创建图形重绘任务失败');
+                }
+                activeRedrawTaskId = data.taskId;
+                pollRedrawTaskStatus(activeRedrawTaskId, modeLabel);
+            } catch (err) {
+                resetRedrawControls();
+                showToast(`❌ 图形重绘启动失败：${escapeHtml(err.message || String(err))}`, 'error', 5000);
+            }
+        }
+
+        function pollRedrawTaskStatus(taskId, modeLabel) {
+            if (redrawPollTimer) clearInterval(redrawPollTimer);
+
+            const tick = async () => {
+                if (!activeRedrawTaskId || activeRedrawTaskId !== taskId) {
+                    if (redrawPollTimer) clearInterval(redrawPollTimer);
+                    return;
+                }
+                try {
+                    const resp = await fetch(`/api/redraw/status?taskId=${encodeURIComponent(taskId)}&t=${Date.now()}`);
+                    const data = await resp.json();
+                    if (!resp.ok || !data.ok || !data.task) {
+                        throw new Error(data.error || '查询进度失败');
+                    }
+                    const task = data.task;
+                    updateRedrawProgressUI(
+                        true,
+                        task.percent || 0,
+                        `📐 ${modeLabel} (${task.elapsed || 0}s)`,
+                        task.message || '处理中...'
+                    );
+
+                    if (task.status === 'done') {
+                        clearInterval(redrawPollTimer);
+                        redrawPollTimer = null;
+                        activeRedrawTaskId = null;
+                        lastCompletedRedrawTask = task;
+                        resetRedrawControls(true);
+
+                        const figs = task.figures || [];
+                        triggerBrowserDownloads(task.taskId, figs);
+                        openRedrawPreviewModal(task);
+
+                        const multiHint = figs.length > 1
+                            ? `（共 ${figs.length} 个独立 PDF，若浏览器提示允许下载多个文件请点击“允许”）`
+                            : '';
+                        showToast(
+                            `✅ 已完成 ${figs.length} 个图形的横版 A4 PDF 生成并触发下载！${multiHint}`,
+                            'success',
+                            5500
+                        );
+                    } else if (task.status === 'error' || task.status === 'cancelled') {
+                        clearInterval(redrawPollTimer);
+                        redrawPollTimer = null;
+                        activeRedrawTaskId = null;
+                        resetRedrawControls();
+                        if (task.status === 'cancelled') {
+                            showToast('🛑 已取消图形重绘任务', 'warning', 2800);
+                        } else {
+                            showToast(`❌ 图形重绘失败：${escapeHtml(task.error || '未知错误')}`, 'error', 5500);
+                        }
+                    }
+                } catch (err) {
+                    clearInterval(redrawPollTimer);
+                    redrawPollTimer = null;
+                    activeRedrawTaskId = null;
+                    resetRedrawControls();
+                    showToast(`❌ 获取重绘进度异常：${escapeHtml(err.message || String(err))}`, 'error', 5000);
+                }
+            };
+
+            tick();
+            redrawPollTimer = setInterval(tick, 900);
+        }
+
+        async function cancelFigureRedraw() {
+            const tid = activeRedrawTaskId;
+            if (redrawPollTimer) {
+                clearInterval(redrawPollTimer);
+                redrawPollTimer = null;
+            }
+            activeRedrawTaskId = null;
+            resetRedrawControls();
+            if (tid) {
+                try {
+                    await fetch('/api/redraw/cancel', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ taskId: tid }),
+                    });
+                } catch (_) { }
+            }
+            showToast('🛑 已取消图形重绘任务', 'warning', 2600);
+        }
+
+        function resetRedrawControls(keepProgressBriefly = false) {
+            const btnText = document.getElementById('redrawBtnText');
+            if (btnText) btnText.innerText = '图形重绘（导出横版 A4 PDF）';
+            updateRedrawButtonState();
+            if (keepProgressBriefly) {
+                setTimeout(() => {
+                    if (!activeRedrawTaskId) updateRedrawProgressUI(false);
+                }, 1600);
+            } else {
+                updateRedrawProgressUI(false);
+            }
+        }
+
+        function downloadSingleRedrawPdf(taskId, index, filename) {
+            const url = `/api/redraw/download?taskId=${encodeURIComponent(taskId)}&index=${encodeURIComponent(index)}`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename || `figure_${index + 1}.pdf`;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function triggerBrowserDownloads(taskId, figures) {
+            if (!figures || !figures.length) return;
+            figures.forEach((fig, i) => {
+                setTimeout(() => {
+                    downloadSingleRedrawPdf(taskId, fig.index, fig.filename);
+                }, i * 380);
+            });
+        }
+
+        function openRedrawPreviewModal(task) {
+            const modal = document.getElementById('redrawPreviewModal');
+            const titleEl = document.getElementById('redrawModalTitleText');
+            const grid = document.getElementById('redrawModalGrid');
+            const fallbackBtn = document.getElementById('redrawModalFallbackBtn');
+            const dlAllBtn = document.getElementById('redrawModalDownloadAllBtn');
+            if (!modal || !grid) return;
+
+            const modeName = task.mode === 'vector' ? 'AI 矢量重绘' : '原图高清裁切';
+            const figs = task.figures || [];
+            if (titleEl) {
+                titleEl.innerText = `📐 图形重绘完成（${modeName} · 共 ${figs.length} 个横版 A4 PDF · 耗时 ${task.elapsed || 0}s）`;
+            }
+
+            grid.innerHTML = figs.map(fig => {
+                const kb = Math.max(1, Math.round((fig.sizeBytes || 0) / 1024));
+                return `
+                    <div class="redraw-fig-card">
+                        <div class="redraw-fig-preview-box" title="横版 A4 居中 50% 留白示意">
+                            <img src="${fig.previewDataUrl}" alt="${escapeHtml(fig.label)}">
+                        </div>
+                        <div class="redraw-fig-meta">
+                            <div>
+                                <strong>${escapeHtml(fig.label)}</strong>
+                                <span style="color:#94a3b8; font-size:11.5px; margin-left:6px;">${kb} KB</span>
+                            </div>
+                            <button type="button" class="redraw-fig-dl-btn"
+                                onclick="downloadSingleRedrawPdf('${escapeHtml(task.taskId)}', ${fig.index}, '${escapeHtml(fig.filename)}')">
+                                ⬇️ 下载 PDF
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (fallbackBtn) {
+                if (task.mode === 'vector') {
+                    fallbackBtn.innerText = '✂️ 效果有偏差？切换为「原图高清裁切」重新生成';
+                    fallbackBtn.onclick = () => startFigureRedraw('crop');
+                } else {
+                    fallbackBtn.innerText = '✨ 想要更锐利？切换为「AI 矢量重绘」重新生成';
+                    fallbackBtn.onclick = () => startFigureRedraw('vector');
+                }
+            }
+
+            if (dlAllBtn) {
+                dlAllBtn.onclick = () => {
+                    triggerBrowserDownloads(task.taskId, figs);
+                    showToast(`⬇️ 已重新触发下载全部 ${figs.length} 个横版 A4 PDF`, 'info', 3000);
+                };
+            }
+
+            modal.classList.add('active');
+        }
+
+        function closeRedrawPreviewModal() {
+            const modal = document.getElementById('redrawPreviewModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        // ==========================================
+        // 模块 9: 导出追问大模型题词系统 (Export Follow-up Prompt)
+        // ==========================================
+        const FALLBACK_FOLLOWUP_TEMPLATE =
+            '你是一位经验丰富、耐心细致的初中数学几何金牌辅导老师。\n' +
+            '用户刚刚用大模型解答了下面这道初中几何题，并且已经得到了参考答案，但用户对其中某些思路、辅助线构造或推理步骤仍有一些疑问，接下来会继续向你提问。\n' +
+            '{{SOURCE_INSTRUCTION}}\n' +
+            '请你先仔细阅读题目信息、用户补充要求与下方的已有参考解答，然后先简短回复：“我已了解这道题目、你的解题范围要求和已有的解答过程，请问你对哪一步有疑问？”（如果用户在最后已经附上了具体问题，请直接解答）。后续讲解请紧扣初中数学课标、循循善诱、严禁跳步。\n\n' +
+            '{{EXTRA_NOTE_SECTION}}{{PROBLEM_SECTION}}\n\n' +
+            '{{ANSWERS_SECTION}}\n\n' +
+            '---\n' +
+            '**我的疑问如下（可在发送前直接补充，或直接发送后继续追问）：**\n';
+
+        function updateExportPromptButtonState() {
+            const btn = document.getElementById('exportPromptBtn');
+            if (!btn) return;
+            const hasResult = Boolean(lesson && Array.isArray(lesson.questions) && lesson.questions.length > 0);
+            btn.disabled = !hasResult;
+        }
+
+        async function fetchFollowupPromptTemplate() {
+            if (window.__STANDALONE__) return FALLBACK_FOLLOWUP_TEMPLATE;
+            try {
+                const resp = await fetch(`/api/prompts/followup?t=${Date.now()}`);
+                const data = await resp.json();
+                if (resp.ok && data && data.ok && data.template) {
+                    return data.template;
+                }
+            } catch (_) { }
+            return FALLBACK_FOLLOWUP_TEMPLATE;
+        }
+
+        function buildFollowupPromptText(templateStr = FALLBACK_FOLLOWUP_TEMPLATE) {
+            if (!lesson || !Array.isArray(lesson.questions) || !lesson.questions.length) {
+                return { text: '', hasTranscription: false };
+            }
+
+            const transcription = (lesson.transcription || '').trim();
+            const hasTranscription = transcription.length > 0;
+
+            // 1. 明确告知后续大模型原题来源（区分有无图转文）
+            const sourceInstruction = hasTranscription
+                ? '原题的完整文字题干与几何图形拓扑描述已整理在下方的“原题题干与图形拓扑描述（图转文）”章节中（若用户同时附上了原题图片，请结合图片与图转文相互印证）。'
+                : '本次导出未包含文字版图转文，请重点查看用户随本消息一起附上的原题图片以获取完整题设与图形（如果用户未附上原图且你需要看原图才能准确解答疑问，请主动提醒用户补充上传原题图片）。';
+
+            // 2. 用户补充解题/知识范围要求（优先取当前输入框内容，其次取 lesson.extraNote）
+            const noteInputEl = document.getElementById('noteInput');
+            const liveNote = noteInputEl ? noteInputEl.value.trim() : '';
+            const savedNote = (lesson.extraNote || '').trim();
+            const extraNote = liveNote || savedNote;
+            const extraNoteSection = extraNote
+                ? '## 【最高优先级】用户补充解题与知识范围要求\n\n> 请在后续所有答疑与讲解中**严格遵守**以下要求（不得超纲）：\n> ' +
+                  extraNote.replace(/\n+/g, '\n> ') + '\n\n'
+                : '';
+
+            // 3. 原题章节
+            const problemSection = hasTranscription
+                ? '## 一、原题题干与图形拓扑描述（图转文）\n\n' + transcription
+                : '## 一、原题信息说明\n\n> 本次未附带图转文，请直接查看用户随消息上传的原题图片，并结合下方各小问标题理解题设。';
+
+            // 4. 当前大模型已给出的完整解答（按小问整理，过滤 GeoGebra 坐标指令）
+            const answerBlocks = [];
+            lesson.questions.forEach((q, idx) => {
+                const qTitle = (q.title || `第(${idx + 1})问`).trim();
+                const qParts = [`### ${qTitle}`];
+
+                const thought = (q.thoughtAnalysis || '').trim();
+                if (thought) {
+                    qParts.push('#### 【思路分析】\n' + thought);
+                }
+
+                let sol = (q.solutionMarkdown || '').trim();
+                if (thought && sol.includes('#### 【中考规范书写过程】')) {
+                    const splitParts = sol.split('#### 【中考规范书写过程】');
+                    sol = '#### 【中考规范书写过程】\n' + splitParts[1].trim();
+                } else if (sol && !sol.includes('【中考规范书写过程】')) {
+                    sol = '#### 【中考规范书写过程】\n' + sol;
+                }
+                if (sol) {
+                    // 清理内部前端高亮标记 ==...== 为普通加粗，提升外部大模型可读性
+                    sol = sol.replace(/==([^=\n]+)==/g, '**$1**');
+                    qParts.push(sol);
+                }
+                answerBlocks.push(qParts.join('\n\n'));
+            });
+            const answersSection = '## 二、当前大模型已给出的参考解答\n\n' + answerBlocks.join('\n\n---\n\n');
+
+            // 使用中心化模板（prompts/followup_export.md）安全替换占位符
+            const rendered = String(templateStr || FALLBACK_FOLLOWUP_TEMPLATE)
+                .replaceAll('{{SOURCE_INSTRUCTION}}', sourceInstruction)
+                .replaceAll('{{EXTRA_NOTE_SECTION}}', extraNoteSection)
+                .replaceAll('{{PROBLEM_SECTION}}', problemSection)
+                .replaceAll('{{ANSWERS_SECTION}}', answersSection);
+
+            return {
+                text: rendered,
+                hasTranscription,
+            };
+        }
+
+        async function copyTextToClipboard(text) {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch (_) {
+                    // 局域网非 HTTPS 环境下 clipboard API 可能受限，走 textarea 降级复制
+                }
+            }
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                ta.style.top = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        async function openExportPromptModal() {
+            if (!lesson || !Array.isArray(lesson.questions) || !lesson.questions.length) {
+                showToast('⚠️ 当前还没有生成解题结果，请先提交题目并生成微课', 'warning', 3200);
+                return;
+            }
+
+            const tpl = await fetchFollowupPromptTemplate();
+            const { text, hasTranscription } = buildFollowupPromptText(tpl);
+            const modal = document.getElementById('exportPromptModal');
+            const textarea = document.getElementById('exportPromptTextarea');
+            const banner = document.getElementById('exportPromptHintBanner');
+            const charCount = document.getElementById('exportPromptCharCount');
+
+            if (textarea) textarea.value = text;
+            if (charCount) charCount.innerText = `共 ${text.length} 字符`;
+            if (banner) {
+                if (hasTranscription) {
+                    banner.className = 'prompt-hint-banner';
+                    banner.innerHTML = '✅ <b>已包含完整图转文 + 参考解答</b>：发送给纯文本大模型可直接粘贴；若发送给支持识图的多模态大模型，顺手附上原题截图效果更佳。';
+                } else {
+                    banner.className = 'prompt-hint-banner warn';
+                    banner.innerHTML = '💡 <b>提示</b>：本次推演未开启「图转文字」，题词中不包含图形拓扑描述。粘贴给外部大模型时，<b>建议同时附上原题截图</b>以便对方看清图形。';
+                }
+            }
+
+            if (modal) modal.classList.add('active');
+
+            const copied = await copyTextToClipboard(text);
+            if (copied) {
+                showToast('✅ 追问大模型题词已自动复制到剪贴板，可直接粘贴提问！', 'success', 3800);
+            } else {
+                showToast('📋 已生成题词，请点击弹窗底部的「复制全部题词」按钮', 'info', 3500);
+            }
+        }
+
+        async function copyFollowupPrompt() {
+            const textarea = document.getElementById('exportPromptTextarea');
+            const text = textarea ? textarea.value : '';
+            if (!text.trim()) return;
+            const ok = await copyTextToClipboard(text);
+            if (ok) {
+                showToast('✅ 已复制到剪贴板，去粘贴给任意大模型继续追问吧！', 'success', 3200);
+            } else {
+                if (textarea) {
+                    textarea.focus();
+                    textarea.select();
+                }
+                showToast('⚠️ 浏览器限制了自动复制，已为你全选文本，请按 Cmd/Ctrl + C 复制', 'warning', 4200);
+            }
+        }
+
+        function closeExportPromptModal() {
+            const modal = document.getElementById('exportPromptModal');
+            if (modal) modal.classList.remove('active');
         }
     </script>
     <!-- 原题图片弹窗 -->
@@ -4319,6 +5226,62 @@ window.ORIGINAL_IMAGE_B64 = ${JSON.stringify(currentImageBase64 || "")};
                 <button type="button" class="btn-modal-save" id="btnConfirmSaveLesson" onclick="confirmSaveLesson()">
                     <span>💾</span> 确定保存微课
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图形重绘结果预览弹窗 -->
+    <div class="redraw-modal-overlay" id="redrawPreviewModal" onclick="if(event.target===this) closeRedrawPreviewModal()">
+        <div class="redraw-modal">
+            <div class="redraw-modal-header">
+                <div class="redraw-modal-title">
+                    <span id="redrawModalTitleText">📐 图形重绘结果预览</span>
+                </div>
+                <button class="modal-close" onclick="closeRedrawPreviewModal()">✕</button>
+            </div>
+            <div class="redraw-modal-body">
+                <div style="font-size:12.5px; color:#94a3b8; line-height:1.5;">
+                    已按 <b>横版 A4 (297×210mm) · 居中占长宽约 50% · 四周留白便于画辅助线</b> 排版生成独立 PDF，并已自动触发浏览器下载至默认下载文件夹。
+                </div>
+                <div class="redraw-grid" id="redrawModalGrid"></div>
+            </div>
+            <div class="redraw-modal-footer">
+                <button type="button" class="redraw-fallback-btn" id="redrawModalFallbackBtn">
+                    ✂️ 切换另一种模式重新生成
+                </button>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn-modal-cancel" onclick="closeRedrawPreviewModal()">关闭</button>
+                    <button type="button" class="btn-modal-save" id="redrawModalDownloadAllBtn">
+                        <span>⬇️</span> 重新下载全部 PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导出追问大模型题词预览弹窗 -->
+    <div class="redraw-modal-overlay" id="exportPromptModal" onclick="if(event.target===this) closeExportPromptModal()">
+        <div class="redraw-modal">
+            <div class="redraw-modal-header">
+                <div class="redraw-modal-title">
+                    <span>💬 导出追问大模型题词</span>
+                    <span id="exportPromptCharCount" style="font-size:12px; font-weight:500; color:#94a3b8;"></span>
+                </div>
+                <button class="modal-close" onclick="closeExportPromptModal()">✕</button>
+            </div>
+            <div class="redraw-modal-body">
+                <div class="prompt-hint-banner" id="exportPromptHintBanner"></div>
+                <textarea id="exportPromptTextarea" class="prompt-modal-textarea" spellcheck="false"
+                    oninput="const c=document.getElementById('exportPromptCharCount'); if(c) c.innerText='共 '+this.value.length+' 字符';"></textarea>
+            </div>
+            <div class="redraw-modal-footer">
+                <span style="font-size:12px; color:#94a3b8;">可在末尾直接补充你的具体疑问后再复制</span>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn-modal-cancel" onclick="closeExportPromptModal()">关闭</button>
+                    <button type="button" class="btn-modal-save" onclick="copyFollowupPrompt()">
+                        <span>📋</span> 复制全部题词
+                    </button>
+                </div>
             </div>
         </div>
     </div>

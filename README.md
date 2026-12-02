@@ -13,6 +13,9 @@
 - ✏️ **透明电子白板自由手写批注**：画板上方叠加透明 HTML5 Canvas 涂鸦层，支持鼠标与触控笔随心圈角划线，提供多色调色盘、撤销与一键清空。
 - 🖥️ **全幅沉浸推演看板 & 几何心语**：推演看板完整覆盖左侧舞台，实时流淌通俗进度日志并支持一键终止；内置数学几何趣味双关金句轮播（类似墨墨背单词风格）与 AI 专属定制寄语。
 - 💾 **单文件独立离线微课导出**：支持自定义文件名与保存位置（跨平台兼容 Mac 与 Windows）；导出的 `.html` 单文件完全独立，在任意电脑双击浏览器即可全屏交互教学，无需依赖本软件或后端服务。
+- 📐 **双模式几何图形重绘（横版 A4 PDF 导出）**：上传原题后即可独立一键提取所有几何图形（支持多图分离导出），提供 **「✨ AI 矢量重绘（SVG ➔ 矢量 PDF）」** 与 **「✂️ 原图高清裁切（去底灰锐化放大）」** 双模式切换，严格按 **横版 A4 居中占长宽 50%、四周留白 ≥25%** 排版，方便打印草稿纸向外延展画辅助线；支持联动 TextIn 先清洗手写笔迹，内置进度条与结果预览弹窗。
+- 💬 **一键导出追问大模型题词**：生成解题结果后可一键将固定辅导引导词、用户补充解题/知识范围要求、图转文（若有）及全部小问的思路与规范解答打包并自动复制到剪贴板，方便无缝粘贴给任意外部大模型（ChatGPT / DeepSeek / Gemini / 豆包等）继续追问。
+- 🧩 **中心化 `prompts/*.md` 热加载提词体系**：全部 6 套 AI 提词集中存放于 `prompts/` 目录，均附顶部说明注释（运行时自动剥离零 Token 浪费），修改保存即热生效，无需重启服务。
 - 📱 **多端局域网教学共享**：全设备响应式适配，同一 Wi-Fi 下的 iPad、平板、手机即开即用，平板上支持手写笔流畅触控。
 
 ---
@@ -26,7 +29,7 @@
 - **排版与渲染**：KaTeX 引擎渲染中考标准 LaTeX 数学公式，Markdown 结构化卡片排版。
 
 ### 2. 后端技术栈
-- **语言与服务**：Python 3 原生标准库（`ThreadingHTTPServer`、`urllib`、`subprocess` 等，无需繁重第三方 Web 框架）；
+- **语言与服务**：Python 3 原生标准库（`ThreadingHTTPServer`、`urllib`、`subprocess` 等，无需繁重第三方 Web 框架），轻量三方库仅含 `json-repair`（JSON 状态机自愈）及 `pillow`、`reportlab`、`svglib`（图像增强与横版 A4 矢量/高清 PDF 渲染）；
 - **传输协议**：RESTful API + SSE (Server-Sent Events) 长连接流式传输，保证实时进度轮询与秒级响应；
 - **跨平台系统交互**：原生调起 macOS Finder 与 Windows 资源管理器文件夹选择器，实现精准本地另存为与文件定位。
 
@@ -34,9 +37,9 @@
 | 环节 / 角色 | 采用的模型 / 服务 | 核心职责说明 |
 | :--- | :--- | :--- |
 | **阶段 1：Cleaner** | **合合信息 TextIn API** | 智能物理擦除试卷、习题册上的手写笔迹、草稿与干扰红线，输出纯净印刷级题目底图。 |
-| **阶段 2：Transcriber** | **Gemini 4 Hydrogen (High/Medium)** | 空间视觉大模型，提取标准 LaTeX 题干与无歧义的空间几何拓扑关系（严禁解题）。 |
-| **阶段 3：Reasoner** | **DeepSeek Pro (`deepseek-v4-pro` / `deepseek-reasoner`)**<br/>或 **Gemini 4 Hydrogen High / Gemini 4 Argon High** | 旗舰深度推理大模型，开启完整思维链（Thinking Process），进行几何逻辑证明，构建辅助线与 GeoGebra 指令。 |
-| **极速直连解题** | **Gemini 4 Hydrogen High / Gemini 4 Argon High** | 原生多模态看图解题分支（跳过清洗与转录），单次直接完成视觉识别与板书生成。 |
+| **阶段 2：Transcriber** | **Gemini 4 Neon High** | 空间视觉大模型（后端配置，前端一键开关），提取标准 LaTeX 题干与无歧义的空间几何拓扑关系（严禁解题）。 |
+| **阶段 3：Reasoner** | **Gemini 4 Neon High (默认) / Carbon Medium / Carbon High**<br/>或 **DeepSeek Pro (`deepseek-v4-pro` / `deepseek-reasoner`)** | 旗舰深度推理大模型，开启完整思维链（Thinking Process），进行几何逻辑证明，构建辅助线与 GeoGebra 指令。 |
+| **极速直连解题** | **Gemini 4 Neon High / Carbon Medium / High** | 原生多模态看图解题分支（跳过转录），单次直接完成视觉识别与板书生成。 |
 
 ---
 
@@ -82,16 +85,24 @@ math-tutor-workspace/
 ├── config.py               # 全局配置与环境初始化模块（日志、.env 加载、动态模型配置读取与导出）
 ├── .env.example            # 敏感凭证配置模板示例（TextIn 与 DeepSeek API Key）
 ├── .env                    # 本地私密凭证文件（已配置 .gitignore，严禁提交）
-├── server.py               # 本地 HTTP 服务入口（API 路由、/api/models 配置下发、进度轮询、取消任务、跨平台保存）
-├── solver.py               # 解题总控调度器（调度多阶段插件流水线、数据持久化）
-├── prompts.py              # 提词与教学规则库（以 AGENTS.md 为单一信任源，微课 JSON Schema，消除重复注入）
+├── server.py               # 本地 HTTP 服务入口（API 路由、/api/models、/api/redraw 图形重绘、/api/prompts/followup、进度轮询、跨平台保存）
+├── solver.py               # 解题总控调度器（调度多阶段插件流水线、持久化 lesson.js 及图转文/补充要求）
+├── prompts.py              # 中心化提词热加载引擎（读取 prompts/*.md、自动剥离顶部注释、注入 AGENTS.md 单一信任源）
+├── prompts/                # 中心化 AI 提词模板目录（修改保存即热生效，均含顶部作用说明注释）
+│   ├── transcription.md    # 阶段 2：空间视觉与题设转录（图转文字）
+│   ├── reasoner.md         # 阶段 3：基于图转文的深度证明与 GeoGebra 绘图架构
+│   ├── direct_solve.md     # 阶段 3（直连看图模式）：多模态直接看图解题
+│   ├── redraw_vector.md    # 图形重绘：AI 矢量 SVG 重绘（含默认实线防脑补约束）
+│   ├── redraw_crop.md      # 图形重绘：原图高清裁切边界框定位
+│   └── followup_export.md  # 前端“导出题词”：追问外部大模型引导模板
 ├── utils.py                # 底层通用工具库（原生 sips 图片瘦身、HTTP 直连/代理工厂、局域网 IP 扫描、json-repair 状态机自愈引擎）
-├── viewer.html             # 前端单页 Web 应用（模块化架构：GeoGebra 引擎、Canvas 批注、推演看板、导出弹窗）
+├── viewer.html             # 前端单页 Web 应用（9 大内部模块：Canvas 批注、GeoGebra 安全网关、推演看板、图形重绘与预览、追问提词导出、离线课件导出）
 ├── lesson.js               # 当前微课数据本地持久化文件（供前端初次打开秒级回显）
 ├── plugins/                # 模块化插件体系
 │   ├── base.py             # 抽象插件基类（BaseCleaner, BaseTranscriber, BaseReasoner）
 │   ├── registry.py         # 插件工厂与动态注册表
 │   ├── pipeline.py         # 三阶段流水线调度器（原图指纹缓存、阶段进度打点、取消检测）
+│   ├── redraw.py           # 双模式几何图形提取、重绘与横版 A4 居中 50% 留白 PDF 引擎
 │   ├── cleaners/           # 阶段 1：底图清洗插件
 │   │   └── textin_cleaner.py       # 合合信息 TextIn 去手写笔迹 API 实现
 │   ├── transcribers/       # 阶段 2：题设空间转录插件
@@ -110,7 +121,7 @@ math-tutor-workspace/
 
 ### 1. 环境准备
 - **操作系统**：macOS / Windows / Linux
-- **Python 版本**：Python 3.8 及以上（需安装 `json-repair`：`pip3 install json-repair`）
+- **Python 版本**：Python 3.8 及以上，安装轻量依赖：`pip3 install json-repair pillow reportlab svglib`
 - **浏览器**：Chrome / Edge / Safari 等现代浏览器
 - **推理客户端（可选）**：若需使用 Gemini 系列模型，请确保本机已运行并登录 **Antigravity** 客户端。
 
@@ -165,7 +176,9 @@ python3 server.py
    - 在 **【补充讲题要求】** 中输入个性化约束（如：*“第(2)问请用截长补短法解答”*）。
 3. **推演过程**：点击 **【✨ 提交并自动生成微课】**，全屏推演看板实时展现通俗日志、三阶段状态灯与几何心语轮播，推演中可随时点击 **【🛑 终止推演】**。
 4. **课堂教学**：点击步骤按钮逐步查看动态生长的辅助线，利用左侧 **`✏️` 画笔** 自由板书，展开查看解题思路与中考规范书写。
-5. **保存微课**：点击顶部 **【💾 保存微课】** 弹出小窗口，自定义文件名并自由选择保存文件夹，导出独立单文件课件。
+5. **图形重绘（打印大字草稿图）**：上传题目图片后即可随时在右侧切换 **【✨ AI 矢量重绘 / ✂️ 原图高清裁切】** 并点击 **【📐 图形重绘（导出横版 A4 PDF）】**，自动提取所有图形并逐图下载为横版 A4 居中留白 PDF，可在预览窗中核对或一键切换模式重绘。
+6. **导出追问题词**：解题完成后点击 **【💬 导出题词（继续追问大模型）】**，自动将引导语、补充解题范围要求、图转文（如有）及完整解答复制到剪贴板，直接粘贴给任意外部大模型继续追问。
+7. **保存微课**：点击顶部 **【💾 保存微课】** 弹出小窗口，自定义文件名并自由选择保存文件夹，导出独立单文件课件。
 
 ### 常见问题 (FAQ)
 

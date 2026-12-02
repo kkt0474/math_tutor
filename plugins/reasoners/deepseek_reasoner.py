@@ -51,7 +51,7 @@ class DeepSeekReasoner(BaseReasoner):
         # 流式单次读取块超时（秒）
         self.chunk_timeout = config.get("chunk_timeout", 60)
         # 整体推理最大总时长（秒）
-        self.timeout = config.get("timeout", 600)
+        self.timeout = config.get("timeout", 900)
         self.temperature = config.get("temperature", 0.3)
         # 默认不限制 max_tokens，使 DeepSeek-Reasoner 享受官方默认 64K 思考+正文总预算（8192 会导致长思考直接被截断）
         self.max_tokens = config.get("max_tokens")
